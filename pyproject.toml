@@ -46,7 +46,7 @@ Repository = "https://github.com/pyiron/pysqa"
 sge = ["defusedxml==0.7.1"]
 remote = [
     "paramiko==5.1.0",
-    "tqdm==4.70.1",
+    "tqdm==4.70.2",
 ]
 twofactor = ["pyauthenticator==0.4.1"]
 pydantic = ["pydantic==2.14.4"]
