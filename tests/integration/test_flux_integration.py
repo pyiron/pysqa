@@ -1,5 +1,6 @@
 import unittest
 import os
+import time
 from pysqa import QueueAdapter
 
 try:
@@ -80,3 +81,17 @@ class TestFlux(unittest.TestCase):
         self.assertEqual(flux_dynamic.get_status_of_job(process_id=job_id), "running")
         flux_dynamic.delete_job(process_id=job_id)
         self.assertEqual(flux_dynamic.get_status_of_job(process_id=job_id), "error")
+
+    def test_flux_failed_jobs(self):
+        flux_dynamic = QueueAdapter(queue_type="flux")
+        job_id_failed = flux_dynamic.submit_job(cores=1, command="exit 1")
+        job_id_timeout = flux_dynamic.submit_job(
+            cores=1, command="sleep 30", run_time_max=1
+        )
+        for job_id in [job_id_failed, job_id_timeout]:
+            for _ in range(100):
+                status = flux_dynamic.get_status_of_job(process_id=job_id)
+                if status not in ["pending", "running"]:
+                    break
+                time.sleep(0.1)
+            self.assertEqual(status, "error")
