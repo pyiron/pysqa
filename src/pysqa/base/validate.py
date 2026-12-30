@@ -1,8 +1,9 @@
 import re
+from typing import Any, overload
 
 
 def check_queue_parameters(
-    active_queue: dict[str, int],
+    active_queue: dict[str, Any],
     cores: float | int | None = 1,
     run_time_max: float | int | None = None,
     memory_max: int | float | str | None = None,
@@ -28,7 +29,16 @@ def check_queue_parameters(
     run_time_max = value_in_range(
         value=run_time_max, value_max=active_queue["run_time_max"]
     )
-    if isinstance(memory_max, (int, float)):
+    if isinstance(memory_max, str):
+        if not _is_memory_string(memory_max):
+            raise ValueError(
+                f"Invalid memory specification: {memory_max!r}. "
+                "Expected a non-negative integer optionally followed by a unit (b, k, m, g, t)."
+            )
+        memory_max = value_in_range(
+            value=memory_max, value_max=active_queue["memory_max"]
+        )
+    elif isinstance(memory_max, (int, float)):
         memory_max = value_in_range(
             value=memory_max, value_max=active_queue["memory_max"]
         )
@@ -52,24 +62,43 @@ def value_error_if_none(value: str | None) -> None:
         raise TypeError("Expected a string, but got " + type(value).__name__ + ".")
 
 
+@overload
 def value_in_range(
     value: int | float | None = None,
     value_min: int | float | None = None,
     value_max: int | float | None = None,
-) -> int | float | None:
+) -> int | float | None: ...
+
+
+@overload
+def value_in_range(
+    value: int | float | str | None = None,
+    value_min: int | float | str | None = None,
+    value_max: int | float | str | None = None,
+) -> int | float | str | None: ...
+
+
+def value_in_range(
+    value: int | float | str | None = None,
+    value_min: int | float | str | None = None,
+    value_max: int | float | str | None = None,
+) -> int | float | str | None:
     """
     Check if a value is within a specified range.
 
     Args:
-        value (int/float/None): The value to check.
-        value_min (int/float/None): The minimum value. Defaults to None.
-        value_max (int/float/None): The maximum value. Defaults to None.
+        value (int/float/str/None): The value to check.
+        value_min (int/float/str/None): The minimum value. Defaults to None.
+        value_max (int/float/str/None): The maximum value. Defaults to None.
 
     Returns:
-        int/float/None: The value if it is within the range, otherwise the minimum or maximum value.
+        int/float/str/None: The value if it is within the range, otherwise the minimum or maximum value.
     """
 
     if value is not None:
+        value_: Any
+        value_min_: Any
+        value_max_: Any
         value_, value_min_, value_max_ = [
             (
                 _memory_spec_string_to_value(v)
@@ -106,7 +135,7 @@ def _is_memory_string(value: str) -> bool:
         bool: True if the string matches a memory specification, False otherwise.
     """
     memory_spec_pattern = r"[0-9]+[bBkKmMgGtT]?"
-    return re.findall(memory_spec_pattern, value)[0] == value
+    return re.fullmatch(memory_spec_pattern, value) is not None
 
 
 def _memory_spec_string_to_value(
