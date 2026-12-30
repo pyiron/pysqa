@@ -3,6 +3,14 @@ import unittest
 from pysqa.base.core import QueueAdapterCore, execute_command
 
 
+try:
+    import defusedxml
+
+    skip_defusedxml_test = False
+except ImportError:
+    skip_defusedxml_test = True
+
+
 class TestExecuteCommand(unittest.TestCase):
     def test_commands_as_lst(self):
         output = execute_command(
@@ -74,6 +82,10 @@ class TestExecuteCommand(unittest.TestCase):
 
 
 class TestQueueAdapterCore(unittest.TestCase):
+    @unittest.skipIf(
+        skip_defusedxml_test,
+        "defusedxml is not installed, so the SLURM queue adapter tests are skipped.",
+    )
     def test_job_submission_template_default_cores(self):
         for queue_type, line in {
             "SLURM": "#SBATCH --ntasks=1",
@@ -86,6 +98,10 @@ class TestQueueAdapterCore(unittest.TestCase):
                 )._job_submission_template(cores=None, command="hostname")
                 self.assertIn(line, script.splitlines())
 
+    @unittest.skipIf(
+        skip_defusedxml_test,
+        "defusedxml is not installed, so the SLURM queue adapter tests are skipped.",
+    )
     def test_job_submission_template_sge_parallel_environment(self):
         qa = QueueAdapterCore(queue_type="SGE")
         self.assertNotIn("-pe", qa._job_submission_template(cores=None))
