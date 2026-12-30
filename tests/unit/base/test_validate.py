@@ -74,3 +74,61 @@ class TestValidate(unittest.TestCase):
 
     def test_value_error_if_none_passes_for_string(self):
         value_error_if_none("valid")  # should not raise
+
+    def test_check_queue_parameters_memory_string_valid(self):
+        cores, run_time_max, memory_max = check_queue_parameters(
+            active_queue={
+                "cores_min": 1,
+                "cores_max": 100,
+                "memory_max": "50G",
+                "run_time_max": 1000,
+            },
+            cores=1,
+            run_time_max=100,
+            memory_max="60000M",
+        )
+        self.assertEqual(cores, 1)
+        self.assertEqual(run_time_max, 100)
+        self.assertEqual(memory_max, "50G")
+
+        _, _, memory_within = check_queue_parameters(
+            active_queue={
+                "cores_min": 1,
+                "cores_max": 100,
+                "memory_max": "70G",
+                "run_time_max": 1000,
+            },
+            cores=1,
+            run_time_max=100,
+            memory_max="60000M",
+        )
+        self.assertEqual(memory_within, "60000M")
+
+        _, _, memory_no_limit = check_queue_parameters(
+            active_queue={
+                "cores_min": 1,
+                "cores_max": 100,
+                "memory_max": None,
+                "run_time_max": 1000,
+            },
+            cores=1,
+            run_time_max=100,
+            memory_max="16G",
+        )
+        self.assertEqual(memory_no_limit, "16G")
+
+    def test_check_queue_parameters_memory_string_invalid(self):
+        active_queue = {
+            "cores_min": 1,
+            "cores_max": 100,
+            "memory_max": "50G",
+            "run_time_max": 1000,
+        }
+        for invalid in ("", "abc", "10GB", "-5G", "5x", "10G\n"):
+            with self.subTest(memory_max=invalid), self.assertRaises(ValueError):
+                check_queue_parameters(
+                    active_queue=active_queue,
+                    cores=1,
+                    run_time_max=100,
+                    memory_max=invalid,
+                )
