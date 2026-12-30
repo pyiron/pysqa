@@ -66,6 +66,34 @@ class TestFluxQueueAdapter(unittest.TestCase):
             )
         )
 
+    def test_convert_queue_status_states(self):
+        content = """\
+    ƒ2DDYz8F dahn     dep         D             -        - depends:after-success=43922751488
+    ƒ29vJamm dahn     running     R      1      1   13.46s node1
+    ƒ26YcDaF dahn     cancelled  CA      1      1   8.430s node1
+    ƒ234yuFM dahn     timeout    TO      1      1   1.000s node1
+     ƒyG5kFy dahn     failed      F      1      1   1.021s node1
+     ƒuUfaYw dahn     ok         CD      1      1   1.056s node1
+     ƒYLbpVm dahn     priority    P      1      -        -
+     ƒdAoUkw dahn     held        S      1      -        - held
+"""
+        df = self.flux._adapter._commands.convert_queue_status(
+            queue_status_output=content
+        )
+        self.assertEqual(
+            dict(zip(df["jobname"], df["status"])),
+            {
+                "dep": "pending",
+                "running": "running",
+                "cancelled": "error",
+                "timeout": "error",
+                "failed": "error",
+                "ok": "finished",
+                "priority": "pending",
+                "held": "pending",
+            },
+        )
+
     def test_submit_job(self):
         def execute_command(
             commands,
