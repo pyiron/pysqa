@@ -74,6 +74,27 @@ class TestExecuteCommand(unittest.TestCase):
 
 
 class TestQueueAdapterCore(unittest.TestCase):
+    def test_job_submission_template_default_cores(self):
+        for queue_type, line in {
+            "SLURM": "#SBATCH --ntasks=1",
+            "LSF": "#BSUB -n 1",
+            "TORQUE": "#PBS -l ncpus=1",
+        }.items():
+            with self.subTest(queue_type=queue_type):
+                script = QueueAdapterCore(
+                    queue_type=queue_type
+                )._job_submission_template(cores=None, command="hostname")
+                self.assertIn(line, script.splitlines())
+
+    def test_job_submission_template_sge_parallel_environment(self):
+        qa = QueueAdapterCore(queue_type="SGE")
+        self.assertNotIn("-pe", qa._job_submission_template(cores=None))
+        self.assertNotIn("-pe", qa._job_submission_template(cores=1))
+        self.assertIn("#$ -pe  4", qa._job_submission_template(cores=4))
+        self.assertIn(
+            "#$ -pe smp 1", qa._job_submission_template(cores=1, partition="smp")
+        )
+
     def test_job_submission_template_named_queue_raises_value_error(self):
         qa = QueueAdapterCore(queue_type="SLURM")
         with self.assertRaises(ValueError) as context:

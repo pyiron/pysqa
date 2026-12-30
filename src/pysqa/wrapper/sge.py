@@ -10,7 +10,7 @@ template = """\
 #!/bin/bash
 #$ -N {{job_name}}
 #$ -wd {{working_directory}}
-{%- if cores %}
+{%- if cores and (partition or cores > 1) %}
 #$ -pe {{partition}} {{cores}}
 {%- endif %}
 {%- if memory_max %}

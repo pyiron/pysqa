@@ -460,6 +460,8 @@ class QueueAdapterCore(QueueAdapterAbstractClass):
             )
         if submission_template is None:
             submission_template = self._submission_template
+        if cores is None:
+            cores = 1
         if self._commands is not None:
             return self._commands.render_submission_template(
                 command=command,

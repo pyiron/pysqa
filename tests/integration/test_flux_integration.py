@@ -32,6 +32,12 @@ class TestFlux(unittest.TestCase):
         flux.delete_job(process_id=job_id)
         self.assertEqual(flux.get_status_of_job(process_id=job_id), "error")
 
+    def test_flux_submit_command_only(self):
+        flux_dynamic = QueueAdapter(queue_type="flux")
+        job_id = flux_dynamic.submit_job(command="sleep 1")
+        self.assertIsNotNone(job_id)
+        flux_dynamic.delete_job(process_id=job_id)
+
     def test_flux_integration(self):
         path = os.path.dirname(os.path.abspath(__file__))
         flux = QueueAdapter(directory=os.path.join(path, "../static/flux"))
