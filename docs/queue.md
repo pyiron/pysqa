@@ -71,14 +71,19 @@ queues:
 The queue named `lsf` is defined based on a submission script template named `lsf.sh` with the following content:
 ```
 #!/bin/bash
-#BSUB -q queue
 #BSUB -J {{job_name}}
+{%- if partition %}
+#BSUB -q {{partition}}
+{%- endif %}
 #BSUB -o time.out
 #BSUB -n {{cores}}
 #BSUB -cwd {{working_directory}}
 #BSUB -e error.out
 {%- if run_time_max %}
-#BSUB -W {{run_time_max}}
+#BSUB -W {{ [1, run_time_max // 60]|max }}
+{%- endif %}
+{%- if dependency_list %}
+#BSUB -w "done({{ dependency_list | join(') && done(') }})"
 {%- endif %}
 {%- if memory_max %}
 #BSUB -M {{memory_max}}
@@ -89,8 +94,10 @@ The queue named `lsf` is defined based on a submission script template named `ls
 In this case the name of the job `job_name`, the number of cores `cores,` the working directory of the job 
 `working_directory` and the command that is executed `command` are defined as mendatory inputs. Beyond these two 
 optional inputs can be defined, namely the maximum run time for the job `run_time_max` and the maximum memory used by 
-the job `memory_max`. The same template is stored in the `pysqa` package and can be imported using 
-`from pysqa.wrapper.lsf import template`. So the LSF interface can be enabled by setting `queue_type="lsf"`.
+the job `memory_max`. The run time is given in seconds and converted to minutes, the unit `bsub -W` expects. The LSF 
+queue can be selected with `partition`, otherwise the default queue of the cluster is used, and `dependency_list` 
+defines the jobs which have to finish successfully before the job starts. The same template is stored in the `pysqa` 
+package and can be imported using `from pysqa.wrapper.lsf import template`. So the LSF interface can be enabled by setting `queue_type="lsf"`.
 
 ## MOAB
 For the Maui Cluster Scheduler the `queue.yaml` file defines the `queue_type` as `MOAB`: 

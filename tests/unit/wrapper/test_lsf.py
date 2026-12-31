@@ -24,13 +24,50 @@ class TestLsfQueueAdapter(unittest.TestCase):
 
     def test_job_submission_template(self):
         template = (
-            "#!/bin/bash\n#BSUB -q queue\n#BSUB -J job.py\n#BSUB -o time.out\n#BSUB -n 10\n#BSUB -cwd .\n"
-            "#BSUB -e error.out\n#BSUB -W 259200\n\npython test.py"
+            "#!/bin/bash\n#BSUB -J job.py\n#BSUB -o time.out\n#BSUB -n 10\n#BSUB -cwd .\n"
+            "#BSUB -e error.out\n#BSUB -W 4320\n\npython test.py"
         )
         self.assertEqual(
             self.lsf._adapter._job_submission_template(command="python test.py"),
             template,
         )
+
+    def test_default_template(self):
+        lsf = QueueAdapter(queue_type="lsf")
+        with self.subTest("only the default arguments"):
+            self.assertEqual(
+                lsf._adapter._job_submission_template(command="python test.py"),
+                "#!/bin/bash\n#BSUB -J pysqa\n#BSUB -o time.out\n#BSUB -n 1\n"
+                "#BSUB -cwd .\n#BSUB -e error.out\n\npython test.py",
+            )
+        with self.subTest("run time in minutes"):
+            for run_time_max, minutes in [(30, 1), (3600, 60), (259200, 4320)]:
+                self.assertIn(
+                    f"#BSUB -W {minutes}\n",
+                    lsf._adapter._job_submission_template(
+                        command="python test.py", run_time_max=run_time_max
+                    ),
+                )
+        with self.subTest("queue"):
+            self.assertIn(
+                "#BSUB -q normal\n",
+                lsf._adapter._job_submission_template(
+                    command="python test.py", partition="normal"
+                ),
+            )
+        with self.subTest("dependencies"):
+            self.assertIn(
+                '#BSUB -w "done(12)"\n',
+                lsf._adapter._job_submission_template(
+                    command="python test.py", dependency_list=[12]
+                ),
+            )
+            self.assertIn(
+                '#BSUB -w "done(12) && done(34)"\n',
+                lsf._adapter._job_submission_template(
+                    command="python test.py", dependency_list=[12, 34]
+                ),
+            )
 
     def test_interfaces(self):
         self.assertEqual(self.lsf._adapter._commands.submit_job_command, ["bsub"])
@@ -81,3 +118,17 @@ class TestLsfQueueAdapter(unittest.TestCase):
                 )
             )
         )
+
+    def test_convert_queue_status_pending(self):
+        # Example from the bjobs manual, EXEC_HOST is empty for pending jobs.
+        content = """\
+JOBID   USER    STAT  QUEUE      FROM_HOST   EXEC_HOST   JOB_NAME   SUBMIT_TIME
+113     user1   PEND  normal     hostA                   myjob     Jun 17 16:15
+111     user2   RUN   normal     hostA       hostA       myjob     Jun 14 15:13
+"""
+        df = self.lsf._adapter._commands.convert_queue_status(
+            queue_status_output=content
+        )
+        self.assertEqual(df.jobid.tolist(), [113, 111])
+        self.assertEqual(df.jobname.tolist(), ["myjob", "myjob"])
+        self.assertEqual(df.status.tolist(), ["pending", "running"])

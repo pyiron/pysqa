@@ -5,16 +5,24 @@ from jinja2 import Template
 
 from pysqa.wrapper.abstract import SchedulerCommands
 
+# LSF job states of jobs which are not dispatched yet, "bjobs" leaves the EXEC_HOST column empty for these jobs.
+_lsf_states_without_exec_host = {"PEND", "PSUSP"}
+
 template = """\
 #!/bin/bash
-#BSUB -q queue
 #BSUB -J {{job_name}}
+{%- if partition %}
+#BSUB -q {{partition}}
+{%- endif %}
 #BSUB -o time.out
 #BSUB -n {{cores}}
 #BSUB -cwd {{working_directory}}
 #BSUB -e error.out
 {%- if run_time_max %}
-#BSUB -W {{run_time_max}}
+#BSUB -W {{ [1, run_time_max // 60]|max }}
+{%- endif %}
+{%- if dependency_list %}
+#BSUB -w "done({{ dependency_list | join(') && done(') }})"
 {%- endif %}
 {%- if memory_max %}
 #BSUB -M {{memory_max}}
@@ -57,7 +65,10 @@ class LsfCommands(SchedulerCommands):
                     job_id_lst.append(int(line_segments[0]))
                     user_lst.append(line_segments[1])
                     status_lst.append(line_segments[2])
-                    job_name_lst.append(line_segments[6])
+                    if line_segments[2] in _lsf_states_without_exec_host:
+                        job_name_lst.append(line_segments[5])
+                    else:
+                        job_name_lst.append(line_segments[6])
         df = pandas.DataFrame(
             {
                 "jobid": job_id_lst,
