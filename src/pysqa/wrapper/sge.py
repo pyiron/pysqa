@@ -19,6 +19,9 @@ template = """\
 {%- if run_time_max %}
 #$ -l h_rt={{run_time_max}}
 {%- endif %}
+{%- if dependency_list %}
+#$ -hold_jid {{ dependency_list | join(',') }}
+{%- endif %}
 #$ -o time.out
 #$ -e error.out
 
@@ -64,19 +67,26 @@ class SunGridEngineCommands(SchedulerCommands):
                 {sub_child.tag: sub_child.text for sub_child in child} for child in leaf
             ]
 
+        def convert_state(state):
+            if state == "r":
+                return "running"
+            elif "q" in state:  # waiting in the queue, "hqw" is a job on hold
+                return "error" if "E" in state else "pending"
+            else:
+                return state
+
+        # Without jobs the XML output contains no entries to derive the columns from
+        columns = ["JB_job_number", "JB_name", "JB_owner", "state"]
         tree = ETree.fromstring(queue_status_output)
-        df_running_jobs = pandas.DataFrame(leaf_to_dict(leaf=tree[0]))
-        df_pending_jobs = pandas.DataFrame(leaf_to_dict(leaf=tree[1]))
+        df_running_jobs = pandas.DataFrame(leaf_to_dict(leaf=tree[0]), columns=columns)
+        df_pending_jobs = pandas.DataFrame(leaf_to_dict(leaf=tree[1]), columns=columns)
         df_merge = pandas.concat([df_running_jobs, df_pending_jobs], sort=True)
-        df_merge.loc[df_merge.state == "r", "state"] = "running"
-        df_merge.loc[df_merge.state == "qw", "state"] = "pending"
-        df_merge.loc[df_merge.state == "Eqw", "state"] = "error"
         return pandas.DataFrame(
             {
                 "jobid": pandas.to_numeric(df_merge.JB_job_number),
                 "user": df_merge.JB_owner,
                 "jobname": df_merge.JB_name,
-                "status": df_merge.state,
+                "status": df_merge.state.map(convert_state),
                 "working_directory": [""] * len(df_merge),
             }
         )

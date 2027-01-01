@@ -12,6 +12,17 @@ try:
 except ImportError:
     skip_sge_test = True
 
+qstat_xml = """\
+<?xml version='1.0'?>
+<job_info  xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <queue_info>
+  </queue_info>
+  <job_info>
+  {}
+  </job_info>
+</job_info>
+"""
+
 
 @unittest.skipIf(
     skip_sge_test,
@@ -145,6 +156,45 @@ class TestSGEQueueAdapter(unittest.TestCase):
                 )
             )
         )
+
+    def test_queue_status_without_jobs(self):
+        queue_adapter = QueueAdapter(
+            queue_type="SGE", execute_command=lambda **kwargs: qstat_xml.format("")
+        )
+        self.assertEqual(len(queue_adapter.get_queue_status()), 0)
+        self.assertEqual(len(queue_adapter.get_status_of_my_jobs()), 0)
+        self.assertIsNone(queue_adapter.get_status_of_job(process_id=1))
+        self.assertEqual(
+            queue_adapter.get_status_of_jobs(process_id_lst=[1, 2]),
+            ["finished", "finished"],
+        )
+
+    def test_convert_queue_status_states(self):
+        for state, status in {
+            "qw": "pending",
+            "hqw": "pending",
+            "hRwq": "pending",
+            "Eqw": "error",
+            "Ehqw": "error",
+            "dr": "dr",
+        }.items():
+            with self.subTest(state=state):
+                df = self.sge._adapter._commands.convert_queue_status(
+                    queue_status_output=qstat_xml.format(
+                        '<job_list state="pending"><JB_job_number>1</JB_job_number>'
+                        "<JB_name>test</JB_name><JB_owner>user</JB_owner>"
+                        f"<state>{state}</state></job_list>"
+                    )
+                )
+                self.assertEqual(df.status.to_list(), [status])
+
+    def test_dependency_list(self):
+        render = self.sge._adapter._commands.render_submission_template
+        self.assertIn(
+            "\n#$ -hold_jid 12,34\n",
+            render(command="echo hello", dependency_list=[12, 34]),
+        )
+        self.assertNotIn("hold_jid", render(command="echo hello"))
 
     def test_queue_list(self):
         self.assertEqual(
