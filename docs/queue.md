@@ -139,6 +139,9 @@ The queue named `sge` is defined based on a submission script template named `sg
 {%- if run_time_max %}
 #$ -l h_rt={{run_time_max}}
 {%- endif %}
+{%- if dependency_list %}
+#$ -hold_jid {{ dependency_list | join(',') }}
+{%- endif %}
 #$ -o time.out
 #$ -e error.out
 
@@ -147,8 +150,10 @@ The queue named `sge` is defined based on a submission script template named `sg
 In this case the name of the job `job_name`, the number of cores `cores,` the working directory of the job 
 `working_directory` and the command that is executed `command` are defined as mendatory inputs. Beyond these two 
 optional inputs can be defined, namely the maximum run time for the job `run_time_max` and the maximum memory used by
-the job `memory_max`. The same template is stored in the `pysqa` package and can be imported using 
-`from pysqa.wrapper.sge import template`. So the SGE interface can be enabled by setting `queue_type="sge"`.
+the job `memory_max`. With `dependency_list` the job waits until the listed jobs have ended. SGE also starts the job when 
+one of them failed, unless it ended with exit code 100. The same template is stored in the `pysqa` package and can be 
+imported using `from pysqa.wrapper.sge import template`. So the SGE interface can be enabled by setting 
+`queue_type="sge"`.
 
 ## SLURM
 For the Simple Linux Utility for Resource Management (SLURM) the `queue.yaml` file defines the `queue_type` as `SLURM`: 
