@@ -169,13 +169,14 @@ class TestSGEQueueAdapter(unittest.TestCase):
             ["finished", "finished"],
         )
 
-    def test_convert_queue_status_pending_states(self):
+    def test_convert_queue_status_states(self):
         for state, status in {
             "qw": "pending",
             "hqw": "pending",
             "hRwq": "pending",
             "Eqw": "error",
             "Ehqw": "error",
+            "dr": "dr",
         }.items():
             with self.subTest(state=state):
                 df = self.sge._adapter._commands.convert_queue_status(
